@@ -40,6 +40,26 @@ body { background: #fff; }
 .cb-nav-item .cb-ico { width: 18px; text-align: center; font-size: 15px; color: #6b7280; }
 .cb-nav-item .cb-caret { margin-left: auto; font-size: 11px; color: #9aa3af; }
 .cb-nav-item:hover { background: #ededed; }
+.cb-nav-item.has-sub { cursor: pointer; }
+.cb-nav-item .cb-caret { transition: transform 0.15s ease; }
+.cb-nav-item.is-open .cb-caret { transform: rotate(180deg); }
+
+/* Sub-items under a collapsible section, matching the main app sidebar. */
+.cb-nav-sub {
+  display: flex;
+  flex-direction: column;
+  padding: 0 22px 8px 50px;
+}
+.cb-nav-sub[hidden] { display: none; }
+.cb-nav-sub a {
+  color: #8692a2;
+  text-decoration: none;
+  font-size: 13px;
+  padding: 8px 12px;
+  border-radius: 4px;
+  margin: 1px 0;
+}
+.cb-nav-sub a:hover { background: #ededed; }
 .cb-step:not(a) { cursor: default; }
 
 .cb-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }

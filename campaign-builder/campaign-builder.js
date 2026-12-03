@@ -43,37 +43,95 @@
     return href.indexOf("?") > -1 ? href : href + QS;
   }
 
+  /* The same navigation the rest of the app shows. Sections carry their real
+     sub-items and start collapsed; only the links that have a built page point
+     anywhere, so a section header no longer navigates away from the builder. */
+  var NAV = [
+    { icon: "&#9638;", label: "Dashboard" },
+    { icon: "&#128226;", label: "Campaigns", href: "../campaign-overview.html" },
+    { icon: "&#128101;", label: "Patients" },
+    {
+      icon: "&#128222;", label: "Outreach &amp; Calls",
+      items: [
+        ["Call Analysis", null],
+        ["Contact Log", null],
+        ["Outreach Report", "../outreach-report.html"],
+        ["Inbound Agent Report", "../agent-activity-report.html"],
+        ["Opt-Out Report", null],
+        ["Invalid Contact Data", null],
+      ],
+    },
+    {
+      icon: "&#128200;", label: "Performance",
+      items: [
+        ["Reactivation Summary", null],
+        ["Reactivation Age", null],
+        ["Campaign Aging", null],
+        ["Performance Report", null],
+        ["Patient Survey Report", null],
+      ],
+    },
+    {
+      icon: "&#128197;", label: "Appointments",
+      items: [
+        ["Appointment Report", null],
+        ["Appointment Aging", null],
+        ["Schedule Utilization", null],
+      ],
+    },
+    {
+      icon: "&#36;", label: "Financials",
+      items: [["Billing", null], ["Lost Revenue", null], ["Revenue Details", null]],
+    },
+    {
+      icon: "&#9881;", label: "Settings",
+      items: [
+        ["Practice Settings", null],
+        ["System Settings", "../system-settings/user-management.html"],
+      ],
+    },
+  ];
+
   function sidebarHtml() {
-    var items = [
-      ["&#9638;", "Dashboard", false],
-      ["&#128226;", "Campaigns", false],
-      ["&#128101;", "Patients", false],
-      ["&#128222;", "Outreach &amp; Calls", true],
-      ["&#128200;", "Performance", true],
-      ["&#128197;", "Appointments", true],
-      ["&#36;", "Financials", true],
-      ["&#9881;", "Settings", true],
-    ];
-    return (
+    var out =
       '<aside class="cb-sidebar">' +
       '<div class="cb-logo"><span class="cb-logo-text"><span>Recall</span> Health</span>' +
       '<span class="cb-pin">&#128204;</span></div>' +
-      '<nav class="cb-nav">' +
-      items
-        .map(function (it) {
-          return (
-            '<a class="cb-nav-item" href="../campaign-overview.html">' +
-            '<span class="cb-ico">' +
-            it[0] +
-            "</span>" +
-            it[1] +
-            (it[2] ? '<span class="cb-caret">&#9662;</span>' : "") +
-            "</a>"
-          );
-        })
-        .join("") +
-      "</nav></aside>"
-    );
+      '<nav class="cb-nav">';
+
+    NAV.forEach(function (sec) {
+      out +=
+        '<a class="cb-nav-item' + (sec.items ? " has-sub" : "") + '" href="' +
+        (sec.href || "#") + '">' +
+        '<span class="cb-ico">' + sec.icon + "</span>" + sec.label +
+        (sec.items ? '<span class="cb-caret">&#9662;</span>' : "") +
+        "</a>";
+      if (sec.items) {
+        out += '<div class="cb-nav-sub" hidden>';
+        sec.items.forEach(function (it) {
+          out += '<a href="' + (it[1] || "#") + '">' + it[0] + "</a>";
+        });
+        out += "</div>";
+      }
+    });
+
+    return out + "</nav></aside>";
+  }
+
+  /* Section headers open their own list instead of following a link. */
+  function wireSidebar() {
+    var nav = document.querySelector(".cb-nav");
+    if (!nav) return;
+    nav.addEventListener("click", function (e) {
+      var item = e.target.closest(".cb-nav-item.has-sub");
+      if (!item) return;
+      e.preventDefault();
+      var sub = item.nextElementSibling;
+      if (!sub || !sub.classList.contains("cb-nav-sub")) return;
+      var open = sub.hidden;
+      sub.hidden = !open;
+      item.classList.toggle("is-open", open);
+    });
   }
 
   function topbarHtml() {
@@ -154,6 +212,7 @@
     retargetLinks();
     applyMixedReview();
     wireInteractions();
+    wireSidebar();
   });
 
   /* On the review step, a Mixed campaign reports its rule sentence and the

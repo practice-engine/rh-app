@@ -10,36 +10,45 @@
   <div class="app">
     <!-- Sidebar -->
     <aside class="sidebar">
-      <div class="logo">Recall <span>Health</span></div>
+      <div class="logo">Recall <span>Health</span><span class="pin">📌</span></div>
       <nav>
-        <a class="nav-item" href="#"><span class="icon">▦</span>DASHBOARD</a>
-        <a class="nav-item" href="campaign-overview.html"><span class="icon">📣</span>CAMPAIGNS</a>
-        <a class="nav-item" href="#"><span class="icon">◔</span>ANALYTICS</a>
+        <a class="nav-item" href="#"><span class="icon">▦</span>Dashboard</a>
+        <a class="nav-item" href="campaign-overview.html"><span class="icon">📣</span>Campaigns</a>
+        <a class="nav-item" href="#"><span class="icon">👥</span>Patients</a>
+        <a class="nav-item has-sub is-open" href="#"><span class="icon">📞</span>Outreach &amp; Calls<span class="caret">▾</span></a>
         <div class="nav-sub">
-          <a href="#">Schedule Utilization</a>
-          <a href="#">Reactivation Age</a>
-          <a href="#">Performance Report</a>
-          <a href="#">Campaign Aging</a>
-          <a href="#">Appointment Aging</a>
-        </div>
-        <a class="nav-item" href="#"><span class="icon">📈</span>REPORTS</a>
-        <div class="nav-sub">
-          <a href="#">Reactivation Summary</a>
-          <a href="#">Patient Survey Report</a>
-          <a href="#">Appointment Report</a>
+          <a href="#">Call Analysis</a>
           <a href="#">Contact Log</a>
-          <a href="#">Invalid Contact Data</a>
-          <a href="#">Opt-out Report</a>
           <a href="outreach-report.html" class="active">Outreach Report</a>
           <a href="agent-activity-report.html">Inbound Agent Report</a>
-          <a href="#">Call Transcription</a>
+          <a href="#">Opt-Out Report</a>
+          <a href="#">Invalid Contact Data</a>
         </div>
-        <a class="nav-item" href="#"><span class="icon">🧾</span>FINANCIALS</a>
-        <div class="nav-sub">
+        <a class="nav-item has-sub" href="#"><span class="icon">📈</span>Performance<span class="caret">▾</span></a>
+        <div class="nav-sub" hidden>
+          <a href="#">Reactivation Summary</a>
+          <a href="#">Reactivation Age</a>
+          <a href="#">Campaign Aging</a>
+          <a href="#">Performance Report</a>
+          <a href="#">Patient Survey Report</a>
+        </div>
+        <a class="nav-item has-sub" href="#"><span class="icon">📅</span>Appointments<span class="caret">▾</span></a>
+        <div class="nav-sub" hidden>
+          <a href="#">Appointment Report</a>
+          <a href="#">Appointment Aging</a>
+          <a href="#">Schedule Utilization</a>
+        </div>
+        <a class="nav-item has-sub" href="#"><span class="icon">$</span>Financials<span class="caret">▾</span></a>
+        <div class="nav-sub" hidden>
+          <a href="#">Billing</a>
           <a href="#">Lost Revenue</a>
           <a href="#">Revenue Details</a>
         </div>
-        <a class="nav-item" href="#"><span class="icon">👥</span>PATIENTS</a>
+        <a class="nav-item has-sub" href="#"><span class="icon">⚙</span>Settings<span class="caret">▾</span></a>
+        <div class="nav-sub" hidden>
+          <a href="#">Practice Settings</a>
+          <a href="system-settings/user-management.html">System Settings</a>
+        </div>
       </nav>
     </aside>
 
@@ -187,6 +196,7 @@
     </div>
   </div>
 
+  <script src="sidebar.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

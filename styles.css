@@ -43,28 +43,44 @@ body {
   padding: 0 20px 20px;
   border-bottom: 1px solid var(--border);
   margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
+.logo .pin { font-size: 13px; color: #c23b3b; }
 .logo span { color: var(--orange); }
 
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 20px;
+  gap: 12px;
+  padding: 11px 20px;
   color: var(--text-dark);
   text-decoration: none;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
+  font-size: 14px;
+  font-weight: 500;
 }
+.nav-item .caret {
+  margin-left: auto;
+  font-size: 10px;
+  color: #9aa3af;
+  transition: transform 0.15s ease;
+}
+.nav-item.has-sub { cursor: pointer; }
+.nav-item.is-open .caret { transform: rotate(180deg); }
 .nav-item .icon { font-size: 14px; width: 16px; text-align: center; }
 .nav-item:hover { background: #f7f8fa; }
+.nav-item.active { color: var(--orange); font-weight: 600; }
+.nav-item.active .icon { color: var(--orange); }
 
 .nav-sub {
   display: flex;
   flex-direction: column;
   padding: 0 20px 10px 46px;
 }
+/* An explicit display would otherwise beat the hidden attribute. */
+.nav-sub[hidden] { display: none; }
 .nav-sub a {
   color: var(--text-muted);
   text-decoration: none;
