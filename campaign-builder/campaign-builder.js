@@ -365,15 +365,19 @@
   function wireFutureAppointments() {
     var cards = document.getElementById("cb-future-cards");
     var box = document.getElementById("cb-status-box");
-    if (!cards || !box) return;
+    if (!box) return;
 
-    cards.addEventListener("change", function () {
-      Array.prototype.forEach.call(cards.querySelectorAll(".cb-future-card"), function (c) {
-        var on = c.querySelector("input").checked;
-        c.classList.toggle("is-active", on);
-        if (on) box.hidden = c.getAttribute("data-future") === "none";
+    /* The scope cards are optional: a page offering only "has a future
+       appointment" drops them and shows the status list on its own. */
+    if (cards) {
+      cards.addEventListener("change", function () {
+        Array.prototype.forEach.call(cards.querySelectorAll(".cb-future-card"), function (c) {
+          var on = c.querySelector("input").checked;
+          c.classList.toggle("is-active", on);
+          if (on) box.hidden = c.getAttribute("data-future") === "none";
+        });
       });
-    });
+    }
 
     var grid = document.getElementById("cb-status-grid");
     var warn = document.getElementById("cb-status-warn");

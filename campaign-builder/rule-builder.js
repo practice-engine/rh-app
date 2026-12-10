@@ -62,42 +62,15 @@
     { code: "", label: "Established Patient" },
   ];
 
-  /* Procedure groups configured under System Settings > Service Lines. These
-     let a campaign say "neurotoxin" once instead of listing four Botox and
-     Dysport codes, and keep working when a new code is filed into the group. */
-  var PROC_GROUPS = [
-    { code: "", label: "Neurotoxin", line: "Cosmetic Dermatology" },
-    { code: "", label: "Dermal Fillers", line: "Cosmetic Dermatology" },
-    { code: "", label: "Skin Biopsy", line: "Medical Dermatology" },
-    { code: "", label: "Lesion Destruction", line: "Medical Dermatology" },
-    { code: "", label: "Excisions", line: "Medical Dermatology" },
-    { code: "", label: "Mohs Stages", line: "Mohs Surgery" },
-    { code: "", label: "Pathology Reads", line: "Dermatopathology" },
-  ];
-
-  var SERVICE_LINES = [
-    { code: "", label: "Medical Dermatology" },
-    { code: "", label: "Cosmetic Dermatology" },
-    { code: "", label: "Mohs Surgery" },
-    { code: "", label: "Dermatopathology" },
-  ];
-
   /* Condition catalogue. `values` names the vocabulary a condition draws on;
-     conditions with values:null take no operand (e.g. no future appointments). */
+     conditions with values:null take no operand. */
   var FIELDS = [
     {
-      id: "proc-group-seen",
+      id: "appt-seen",
       group: "Historical Patient Activity",
-      label: "Was seen for procedure group",
-      values: "procGroup",
-      verb: "were seen for procedure group",
-    },
-    {
-      id: "service-line-seen",
-      group: "Historical Patient Activity",
-      label: "Was seen in service line",
-      values: "serviceLine",
-      verb: "were seen in service line",
+      label: "Had an appointment of type",
+      values: "appt",
+      verb: "had an appointment of type",
     },
     {
       id: "cpt-seen",
@@ -128,46 +101,17 @@
       verb: "have NO future appointment for",
       negated: true,
     },
-    {
-      id: "no-future-appts",
-      group: "Future Appointment Conditions",
-      label: "Has NO future appointments at all",
-      values: null,
-      verb: "have no future appointments scheduled at all",
-      negated: true,
-    },
-    /* Uses the per-code follow-up interval configured in System Settings, so a
-       campaign does not restate "92 days since Botox" in every definition. */
-    {
-      id: "due-for-recall",
-      group: "Recall Timing",
-      label: "Is due per follow-up interval",
-      values: null,
-      verb: "are due for recall per their follow-up interval",
-    },
-    {
-      id: "not-rebooked",
-      group: "Recall Timing",
-      label: "Has not rebooked a resolving appointment",
-      values: null,
-      verb: "have not rebooked an appointment that resolves the procedure group",
-      negated: true,
-    },
   ];
 
   var VOCAB = {
     cpt: CPT,
     icd: ICD,
     appt: APPT,
-    procGroup: PROC_GROUPS,
-    serviceLine: SERVICE_LINES,
   };
   var VOCAB_LABEL = {
     cpt: "CPT codes",
     icd: "ICD codes",
     appt: "appointment types",
-    procGroup: "procedure groups",
-    serviceLine: "service lines",
   };
 
   /* ------------------------------------------------------------------- model */
@@ -251,7 +195,6 @@
     if (current.length) branches.push(current);
 
     branches.forEach(function (branch) {
-      var noFutureAll = false;
       var future = {};
       var noFuture = {};
       var seen = {};
@@ -266,7 +209,6 @@
         }
         seen[sig] = true;
 
-        if (r.field === "no-future-appts") noFutureAll = true;
         if (r.field === "future-appt") {
           r.values.forEach(function (v) { future[v] = true; });
         }
@@ -275,12 +217,6 @@
         }
       });
 
-      if (noFutureAll && Object.keys(future).length) {
-        problems.push(
-          "These rules require a patient to have no future appointments at all and " +
-            "to have a future appointment. No patient can match both."
-        );
-      }
       Object.keys(future).forEach(function (t) {
         if (noFuture[t]) {
           problems.push(
@@ -356,15 +292,14 @@
     model.rules.forEach(function (r, i) {
       if (i > 0 && r.op === "OR") anyOr = true;
       var f = fieldById(r.field);
-      var base = { "cpt-seen": 820, "icd-seen": 640, "future-appt": 410 }[r.field] || 0;
-      if (r.field === "no-future-appts") base = 1500;
-      if (r.field === "no-future-appt-type") base = 1180;
-      // A group covers several codes, so it reaches more patients than one code.
-      if (r.field === "proc-group-seen") base = 1340;
-      if (r.field === "service-line-seen") base = 2600;
-      // Timing conditions narrow an existing population rather than adding one.
-      if (r.field === "due-for-recall") base = 960;
-      if (r.field === "not-rebooked") base = 1120;
+      var base = {
+        "cpt-seen": 820,
+        "icd-seen": 640,
+        // An appointment type covers more patients than a single CPT code.
+        "appt-seen": 1240,
+        "future-appt": 410,
+        "no-future-appt-type": 1180,
+      }[r.field] || 0;
       n += base + (f.values ? r.values.length : 1) * 95;
     });
 
