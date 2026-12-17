@@ -18,14 +18,9 @@
     {
       id: "clinical",
       label: "Clinical Data",
-      /* Service lines, procedure groups and appointment types were three
-         near-identical screens for one task, so they are now one. The master
-         tabs remain for bulk editing across service lines. */
       tabs: [
         { id: "diagnosis-groups", label: "Diagnosis Groups", existing: true },
-        { id: "clinical", label: "Service Lines" },
-        { id: "procedure-groups", label: "Procedure Groups" },
-        { id: "appointment-types", label: "Appointment Types" },
+        { id: "clinical", label: "Procedure Groups" },
       ],
     },
     {

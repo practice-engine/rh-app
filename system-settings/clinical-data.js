@@ -1,113 +1,68 @@
-/* Service line configuration.
+/* Procedure group configuration.
 
-   The PMS is the system of record for CPT codes and appointment types: those
-   sync in and are read-only here. What Recall Health owns is the structure
-   placed over them, which is what makes campaigns possible:
+   The PMS is the system of record for CPT codes: those sync in and are
+   read-only here. What Recall Health owns is the structure placed over them.
 
-     Service Line
-       Procedure Groups   -> CPT codes, each with a follow-up interval
-       Appointment Types  -> mapped to the procedure groups they resolve
+     Procedure Group (per specialty)
+       CPT codes, each with a follow-up interval and the patient-friendly
+       descriptions the RCM agent reads out.
 
-   A campaign asks "who had this procedure and has not rebooked". That needs
-   the codes that count as the procedure, the interval that makes a patient
-   due, and the appointment types that count as rebooking. All three live in
-   this one tree. */
+   A campaign asks "who had this procedure and is due again". That needs the
+   codes that count as the procedure and the interval that makes a patient
+   due. Both live on the group. */
 (function () {
   "use strict";
 
   /* ------------------------------------------------------------- data */
 
   var DATA = {
-    /* A service line LINKS shared masters rather than owning them, so one
-       procedure group can serve several lines.
-
-         groups / appts  - linked master ids
-         exCodes         - CPT codes excluded in THIS line only, keyed by
-                           group id. The master keeps every code; a line just
-                           records which it does not use locally. */
-    serviceLines: [
-      { id: "sl-derm", name: "Medical Dermatology", specialty: "Dermatology", active: true,
-        groups: ["pg-biopsy", "pg-destruction", "pg-excision"],
-        appts: ["at-acne", "at-full-body", "at-lesion", "at-surgery"],
-        exCodes: {} },
-      { id: "sl-cosmetic", name: "Cosmetic Dermatology", specialty: "Dermatology", active: true,
-        groups: ["pg-neurotoxin", "pg-filler"],
-        appts: ["at-neurotoxin", "at-filler", "at-cosmetic-consult", "at-acleara"],
-        exCodes: {} },
-      { id: "sl-mohs", name: "Mohs Surgery", specialty: "Dermatology", active: true,
-        // Mohs also recalls biopsies, the same master group Medical Derm uses.
-        groups: ["pg-mohs", "pg-biopsy"],
-        appts: ["at-mohs"],
-        // ...but not the incisional biopsy code, which it never bills.
-        exCodes: { "pg-biopsy": ["11106"] } },
-      { id: "sl-path", name: "Dermatopathology", specialty: "Pathology", active: true,
-        groups: ["pg-path"],
-        appts: ["at-path-review"],
-        exCodes: {} },
-      { id: "sl-audiology", name: "Audiology", specialty: "Audiology", active: false,
-        groups: [], appts: [], exCodes: {} },
-    ],
-
+    /* Each group owns its CPT codes and names the specialty it belongs to.
+       The specialty drives the rail grouping and the filter above it. */
     procedureGroups: [
-      { id: "pg-neurotoxin", name: "Neurotoxin",
+      { id: "pg-neurotoxin", name: "Neurotoxin", specialty: "Dermatology",
         codes: [
           ["J0585", "Botox (onabotulinumtoxinA), per unit"],
           ["J0586", "Dysport (abobotulinumtoxinA), per unit"],
           ["J0587", "Myobloc (rimabotulinumtoxinB), per unit"],
           ["J0588", "Xeomin (incobotulinumtoxinA), per unit"],
         ] },
-      { id: "pg-filler", name: "Dermal Fillers",
+      { id: "pg-filler", name: "Dermal Fillers", specialty: "Dermatology",
         codes: [
           ["Q2026", "Radiesse injection, 0.1 ml"],
           ["Q2028", "Sculptra injection, 0.5 mg"],
           ["11950", "Subcutaneous injection of filling material, 1 cc or less"],
         ] },
-      { id: "pg-biopsy", name: "Skin Biopsy",
+      { id: "pg-biopsy", name: "Skin Biopsy", specialty: "Dermatology",
         codes: [
           ["11102", "Tangential biopsy of skin, single lesion"],
           ["11104", "Punch biopsy of skin, single lesion"],
           ["11106", "Incisional biopsy of skin, single lesion"],
         ] },
-      { id: "pg-destruction", name: "Lesion Destruction",
+      { id: "pg-destruction", name: "Lesion Destruction", specialty: "Dermatology",
         codes: [
           ["17000", "Destruction of premalignant lesion, first lesion"],
           ["17003", "Destruction of premalignant lesions, 2 to 14"],
           ["17110", "Destruction of benign lesions, up to 14"],
         ] },
-      { id: "pg-excision", name: "Excisions",
+      { id: "pg-excision", name: "Excisions", specialty: "Dermatology",
         codes: [
           ["11402", "Excision, benign lesion, trunk/arm/leg, 1.1 to 2.0 cm"],
           ["11602", "Excision, malignant lesion, trunk/arm/leg, 1.1 to 2.0 cm"],
         ] },
-      { id: "pg-mohs", name: "Mohs Stages",
+      { id: "pg-mohs", name: "Mohs Stages", specialty: "Dermatology",
         codes: [
           ["17311", "Mohs surgery, first stage, head/neck/hands/feet"],
           ["17312", "Mohs surgery, each additional stage"],
           ["17313", "Mohs surgery, first stage, trunk/arms/legs"],
+          // Also in Skin Biopsy: a Mohs workup recalls the biopsy that led
+          // to it, so the same code earns its place in both groups.
+          ["11102", "Tangential biopsy of skin, single lesion"],
         ] },
-      { id: "pg-path", name: "Pathology Reads",
+      { id: "pg-path", name: "Pathology Reads", specialty: "Pathology",
         codes: [
           ["88305", "Level IV surgical pathology, gross and microscopic"],
           ["88304", "Level III surgical pathology, gross and microscopic"],
         ] },
-    ],
-
-    /* Appointment types belong to a service line and map to the procedure
-       groups they resolve. Booking one marks a recalled patient as rebooked
-       for those groups. */
-    appointmentTypes: [
-      { id: "at-neurotoxin", name: "Neurotoxin", groups: ["pg-neurotoxin"] },
-      { id: "at-filler", name: "Filler", groups: ["pg-filler"] },
-      { id: "at-cosmetic-consult", name: "Cosmetic Consult", groups: [] },
-      { id: "at-acleara", name: "Acleara", groups: [] },
-      { id: "at-acne", name: "Acne Follow up", groups: ["pg-destruction"] },
-      { id: "at-full-body", name: "Full Body Skin Exam",
-        groups: ["pg-biopsy", "pg-destruction"] },
-      { id: "at-lesion", name: "Lesion of Concern",
-        groups: ["pg-biopsy", "pg-excision"] },
-      { id: "at-surgery", name: "Surgery", groups: ["pg-excision"] },
-      { id: "at-mohs", name: "Mohs", groups: ["pg-mohs"] },
-      { id: "at-path-review", name: "Pathology Review", groups: ["pg-path"] },
     ],
 
     /* Follow-up period in MONTHS, per CPT code rather than per group, so one
@@ -123,20 +78,35 @@
       17311: 6, 17312: 6, 17313: 6,
       88305: 0, 88304: 0,
     },
+
+    /* Patient-friendly wording the RCM agent speaks instead of the raw CPT
+       description, keyed by code. Seeded for a few codes only: everything
+       else falls back to the PMS description, which is the documented
+       behaviour. */
+    friendly: {
+      J0585: {
+        short: "Botox treatment",
+        long: "An injection that relaxes specific muscles to smooth lines and wrinkles. The effect is temporary and usually lasts three to four months.",
+      },
+      11102: {
+        short: "Small skin sample taken",
+        long: "Your provider removed a thin layer of skin so it could be examined under a microscope. This is a routine way to find out what a spot or growth is.",
+      },
+      17311: {
+        short: "Mohs skin cancer surgery, first stage",
+        long: "A precise surgery that removes skin cancer one thin layer at a time. Each layer is checked under a microscope straight away, so only the affected tissue is taken.",
+      },
+    },
   };
 
-  /* Codes and appointment types the PMS has sent that nobody has filed yet.
-     These are the gaps that silently break campaigns, so the UI surfaces them
-     rather than leaving them to be discovered when a recall misfires. */
+  /* Codes the PMS has sent that nobody has filed into a group yet. These are
+     the gaps that silently break campaigns, so the UI surfaces them rather
+     than leaving them to be discovered when a recall misfires. */
   var PMS_UNFILED = {
     cpt: [
       ["J0775", "Collagenase, clostridium histolyticum, 0.01 mg"],
       ["15823", "Blepharoplasty, upper eyelid with excessive skin"],
       ["17380", "Electrolysis epilation, each 30 minutes"],
-    ],
-    appointmentTypes: [
-      ["Laser Resurfacing", "sl-cosmetic"],
-      ["Patch Testing", "sl-derm"],
     ],
   };
 
@@ -175,6 +145,26 @@
     ["96920", "Laser treatment for psoriasis, under 250 sq cm"],
   ];
 
+  /* Specialties offered in the filter and on the add/rename dialog. Kept as a
+     fixed list rather than derived from the groups, so a specialty with no
+     groups yet can still be chosen. */
+  var SPECIALTIES = ["Dermatology", "Pathology", "Audiology"];
+
+  /* --------------------------------------------------------- helpers */
+
+  function esc(s) {
+    return String(s === undefined || s === null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function groupById(id) {
+    for (var i = 0; i < DATA.procedureGroups.length; i++) {
+      if (DATA.procedureGroups[i].id === id) return DATA.procedureGroups[i];
+    }
+    return null;
+  }
+
   /* Codes not yet in any procedure group. */
   function unfiledCodes() {
     var filed = {};
@@ -184,23 +174,77 @@
     return PMS_CATALOGUE.filter(function (c) { return !filed[c[0]]; });
   }
 
-  /* -------------------------------------------------------- utilities */
+  /* Every group holding this code. A code may be filed into several
+     groups: a biopsy code counts toward both a Skin Biopsy recall and a
+     Mohs workup, and each group recalls it on its own terms. */
+  function groupsHolding(code) {
+    return DATA.procedureGroups.filter(function (g) {
+      return g.codes.some(function (c) { return c[0] === code; });
+    });
+  }
+
+  function specialties() {
+    return SPECIALTIES.slice();
+  }
+
+  function specialtyOptions(selected) {
+    return SPECIALTIES.map(function (s) {
+      return '<option value="' + esc(s) + '"' +
+        (s === selected ? " selected" : "") + ">" + esc(s) + "</option>";
+    }).join("");
+  }
+
+  /* Groups under their specialty, which is the shape the rail renders. */
+  function bySpecialty(items) {
+    var out = [];
+    SPECIALTIES.forEach(function (sp) {
+      var kids = items.filter(function (it) { return it.specialty === sp; });
+      if (kids.length) out.push({ key: sp, name: sp, items: kids });
+    });
+    var orphans = items.filter(function (it) {
+      return SPECIALTIES.indexOf(it.specialty) === -1;
+    });
+    if (orphans.length) out.push({ key: "", name: "Unassigned", items: orphans });
+    return out;
+  }
+
+  function monthsLabel(m) {
+    if (!m) return "Not recalled";
+    if (m === 12) return "1 year";
+    if (m % 12 === 0) return m / 12 + " years";
+    return m + " months";
+  }
+
+  /* Patient-friendly wording for a code, or empty strings when none is
+     mapped. The agent falls back to the PMS description in that case. */
+  function friendlyFor(code) {
+    var f = DATA.friendly[code];
+    return { short: (f && f.short) || "", long: (f && f.long) || "" };
+  }
+
+  /* Follow-up period in whole months. 0 means the code is never recalled,
+     which is a real choice rather than a missing value. */
+  function intervalOf(code) {
+    var m = DATA.intervals[code];
+    return m === undefined ? 0 : m;
+  }
+
+  function setInterval_(code, months) {
+    var n = parseInt(months, 10);
+    DATA.intervals[code] = isNaN(n) || n < 0 ? 0 : n;
+  }
+
+  function setFriendly(code, field, value) {
+    var f = DATA.friendly[code];
+    if (!f) f = DATA.friendly[code] = { short: "", long: "" };
+    f[field] = value;
+  }
 
   /* Everything a campaign needs that is not yet configured. Each entry names
      the concrete consequence, since "unmapped" on its own means nothing to
      someone deciding whether to care. */
   function gaps() {
     var out = [];
-
-    DATA.appointmentTypes.forEach(function (a) {
-      if (!a.groups.length) {
-        out.push({
-          kind: "appt-unmapped",
-          label: a.name,
-          detail: "Booking this will not count as rebooking for any recall, so patients keep being contacted after they have already booked.",
-        });
-      }
-    });
 
     DATA.procedureGroups.forEach(function (g) {
       var noInterval = g.codes.filter(function (c) { return !DATA.intervals[c[0]]; });
@@ -209,17 +253,6 @@
           kind: "group-no-interval",
           label: g.name,
           detail: "No code in this group has a follow-up period, so no patient will ever come due for recall.",
-        });
-      }
-      // A group no appointment type resolves can recall but never close.
-      var resolvable = DATA.appointmentTypes.some(function (a) {
-        return a.groups.indexOf(g.id) !== -1;
-      });
-      if (!resolvable && g.codes.length) {
-        out.push({
-          kind: "group-unresolvable",
-          label: g.name,
-          detail: "No appointment type is mapped to this group, so a recalled patient can never be marked as rebooked.",
         });
       }
     });
@@ -231,246 +264,8 @@
         detail: "Synced but not in any procedure group, so campaigns cannot target them.",
       });
     }
-    if (PMS_UNFILED.appointmentTypes.length) {
-      out.push({
-        kind: "pms-appt",
-        label: PMS_UNFILED.appointmentTypes.length + " new appointment types from the PMS",
-        detail: "Synced but not assigned to a service line.",
-      });
-    }
 
     return out;
-  }
-
-  /* ------------------------------------------------ link helpers */
-
-  function lineById(id) {
-    for (var i = 0; i < DATA.serviceLines.length; i++) {
-      if (DATA.serviceLines[i].id === id) return DATA.serviceLines[i];
-    }
-    return null;
-  }
-
-  function apptById(id) {
-    for (var i = 0; i < DATA.appointmentTypes.length; i++) {
-      if (DATA.appointmentTypes[i].id === id) return DATA.appointmentTypes[i];
-    }
-    return null;
-  }
-
-  /* Master groups a line has linked. */
-  function groupsOfLine(id) {
-    var sl = lineById(id);
-    if (!sl) return [];
-    return sl.groups.map(groupById).filter(Boolean);
-  }
-
-  /* Master appointment types a line has linked. */
-  function apptsOfLine(id) {
-    var sl = lineById(id);
-    if (!sl) return [];
-    return sl.appts.map(apptById).filter(Boolean);
-  }
-
-  /* Which service lines link a given master, so the master module can warn
-     before a change ripples outward. */
-  function linesUsingGroup(gid) {
-    return DATA.serviceLines.filter(function (sl) { return sl.groups.indexOf(gid) !== -1; });
-  }
-
-  function linesUsingAppt(aid) {
-    return DATA.serviceLines.filter(function (sl) { return sl.appts.indexOf(aid) !== -1; });
-  }
-
-  /* Masters are shared, so they hold no specialty of their own: they inherit
-     every specialty of every service line that links them. A group linked by
-     both a Dermatology and a Pathology line belongs to both. */
-  function specialtiesOfGroup(gid) {
-    return dedupe(linesUsingGroup(gid).map(function (sl) { return sl.specialty; }));
-  }
-
-  function specialtiesOfAppt(aid) {
-    return dedupe(linesUsingAppt(aid).map(function (sl) { return sl.specialty; }));
-  }
-
-  function dedupe(list) {
-    var out = [];
-    list.forEach(function (s) { if (out.indexOf(s) === -1) out.push(s); });
-    return out;
-  }
-
-  /* A master with no linked service line has no specialty, so a specialty
-     filter would hide it entirely. Keep those visible instead: they are
-     exactly the ones needing attention. */
-  function matchesSpecialty(specs, want) {
-    if (want === "all") return true;
-    if (!specs.length) return true;
-    return specs.indexOf(want) !== -1;
-  }
-
-  /* Is a master code excluded in this service line? */
-  function codeExcluded(lineId, gid, code) {
-    var sl = lineById(lineId);
-    if (!sl || !sl.exCodes[gid]) return false;
-    return sl.exCodes[gid].indexOf(code) !== -1;
-  }
-
-  /* The codes of a group that are actually active in this line. */
-  function activeCodes(lineId, gid) {
-    var g = groupById(gid);
-    if (!g) return [];
-    return g.codes.filter(function (c) { return !codeExcluded(lineId, gid, c[0]); });
-  }
-
-  /* Include or exclude a master code locally, never touching the master. */
-  function setCodeExcluded(lineId, gid, code, excluded) {
-    var sl = lineById(lineId);
-    if (!sl) return;
-    if (!sl.exCodes[gid]) sl.exCodes[gid] = [];
-    var i = sl.exCodes[gid].indexOf(code);
-    if (excluded && i === -1) sl.exCodes[gid].push(code);
-    if (!excluded && i !== -1) sl.exCodes[gid].splice(i, 1);
-    if (!sl.exCodes[gid].length) delete sl.exCodes[gid];
-  }
-
-  function lineName(id) {
-    for (var i = 0; i < DATA.serviceLines.length; i++) {
-      if (DATA.serviceLines[i].id === id) return DATA.serviceLines[i].name;
-    }
-    return "Unassigned";
-  }
-
-  function groupById(id) {
-    for (var i = 0; i < DATA.procedureGroups.length; i++) {
-      if (DATA.procedureGroups[i].id === id) return DATA.procedureGroups[i];
-    }
-    return null;
-  }
-
-  /* Specialty is a property of the service line, so anything owned by a line
-     reaches its specialty through that line. */
-  function specialtyOfLine(lineId) {
-    for (var i = 0; i < DATA.serviceLines.length; i++) {
-      if (DATA.serviceLines[i].id === lineId) return DATA.serviceLines[i].specialty;
-    }
-    return "";
-  }
-
-  function specialties() {
-    var seen = [];
-    DATA.serviceLines.forEach(function (sl) {
-      if (seen.indexOf(sl.specialty) === -1) seen.push(sl.specialty);
-    });
-    return seen;
-  }
-
-  /* Options for a specialty filter, with the current value preselected. */
-  function specialtyOptions(selected) {
-    return specialties().map(function (s) {
-      return '<option value="' + esc(s) + '"' + (s === selected ? " selected" : "") + ">" +
-             esc(s) + "</option>";
-    }).join("");
-  }
-
-  function esc(s) {
-    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
-
-  /* Months to a readable phrase. */
-  function monthsLabel(m) {
-    if (!m) return "Not recalled";
-    if (m === 12) return "1 year";
-    if (m % 12 === 0) return m / 12 + " years";
-    return m + " months";
-  }
-
-  function intervalLabel(days) {
-    if (days === 0 || days === undefined) return "Not recalled";
-    if (days % 365 === 0) return days / 365 + (days === 365 ? " year" : " years");
-    if (days % 30 === 0) return days / 30 + " months";
-    return days + " days";
-  }
-
-  /* Group the procedure groups or appointment types under their service line,
-     which is the shape the master pane renders. */
-  function bySeviceLine(items) {
-    var out = [];
-    DATA.serviceLines.forEach(function (sl) {
-      var kids = items.filter(function (it) { return it.line === sl.id; });
-      if (kids.length) out.push({ line: sl, items: kids });
-    });
-    var orphans = items.filter(function (it) {
-      return !DATA.serviceLines.some(function (sl) { return sl.id === it.line; });
-    });
-    if (orphans.length) out.push({ line: { id: "", name: "Unassigned" }, items: orphans });
-    return out;
-  }
-
-  /* --------------------------------------------------- master / detail */
-
-  /* Renders the collapsible grouped list plus a detail pane, which is the
-     pattern the Diagnosis Groups screen already uses. */
-  function masterDetail(opts) {
-    var host = document.querySelector(".ss-shell");
-    if (!host) return;
-
-    var state = { selected: opts.initial || null, collapsed: {} };
-
-    function render() {
-      var sections = opts.sections();
-      if (!state.selected && sections.length && sections[0].items.length) {
-        state.selected = sections[0].items[0].id;
-      }
-
-      var master = "";
-      sections.forEach(function (sec) {
-        var isCollapsed = !!state.collapsed[sec.line.id];
-        master +=
-          '<button type="button" class="ss-ghead' + (isCollapsed ? " is-collapsed" : "") +
-          '" data-sec="' + esc(sec.line.id) + '">' +
-          '<span class="ss-gcaret">&#9662;</span>' + esc(sec.line.name) +
-          '<span class="ss-gcount">' + sec.items.length + "</span></button>";
-        master += '<div class="ss-gitems"' + (isCollapsed ? " hidden" : "") + ">";
-        sec.items.forEach(function (it) {
-          master +=
-            '<button type="button" class="ss-gitem' + (it.id === state.selected ? " is-active" : "") +
-            '" data-item="' + esc(it.id) + '" title="' + esc(it.name) + '">' +
-            esc(it.name) + "</button>";
-        });
-        master += "</div>";
-      });
-      if (!master) master = '<p class="ss-empty">Nothing configured yet.</p>';
-
-      host.innerHTML =
-        (opts.toolbar ? opts.toolbar() : "") +
-        '<div class="ss-split">' +
-        '<div class="ss-pane">' +
-        '<div class="ss-pane-head"><h2>' + esc(opts.masterTitle) + "</h2>" +
-        (opts.masterAction || "") + "</div>" +
-        '<div class="ss-pane-body ss-glist">' + master + "</div>" +
-        "</div>" +
-        '<div class="ss-pane">' + opts.detail(state.selected) + "</div>" +
-        "</div>" +
-        (opts.modal ? opts.modal() : "");
-
-      host.querySelectorAll("[data-sec]").forEach(function (b) {
-        b.addEventListener("click", function () {
-          var k = b.getAttribute("data-sec");
-          state.collapsed[k] = !state.collapsed[k];
-          render();
-        });
-      });
-      host.querySelectorAll("[data-item]").forEach(function (b) {
-        b.addEventListener("click", function () {
-          state.selected = b.getAttribute("data-item");
-          render();
-        });
-      });
-      if (opts.afterRender) opts.afterRender(host, state, render);
-    }
-
-    render();
-    return { render: render, state: state };
   }
 
   /* Modal open / close, shared by the Add dialogs. */
@@ -491,30 +286,20 @@
     DATA: DATA,
     PMS_UNFILED: PMS_UNFILED,
     PMS_CATALOGUE: PMS_CATALOGUE,
+    SPECIALTIES: SPECIALTIES,
     unfiledCodes: unfiledCodes,
     gaps: gaps,
-    lineById: lineById,
-    apptById: apptById,
-    groupsOfLine: groupsOfLine,
-    apptsOfLine: apptsOfLine,
-    linesUsingGroup: linesUsingGroup,
-    linesUsingAppt: linesUsingAppt,
-    specialtiesOfGroup: specialtiesOfGroup,
-    specialtiesOfAppt: specialtiesOfAppt,
-    matchesSpecialty: matchesSpecialty,
-    codeExcluded: codeExcluded,
-    activeCodes: activeCodes,
-    setCodeExcluded: setCodeExcluded,
-    lineName: lineName,
     groupById: groupById,
-    specialtyOfLine: specialtyOfLine,
+    groupsHolding: groupsHolding,
     specialties: specialties,
     specialtyOptions: specialtyOptions,
+    bySpecialty: bySpecialty,
+    friendlyFor: friendlyFor,
+    setFriendly: setFriendly,
     esc: esc,
-    intervalLabel: intervalLabel,
     monthsLabel: monthsLabel,
-    bySeviceLine: bySeviceLine,
-    masterDetail: masterDetail,
+    intervalOf: intervalOf,
+    setInterval: setInterval_,
     wireModal: wireModal,
   };
 })();
